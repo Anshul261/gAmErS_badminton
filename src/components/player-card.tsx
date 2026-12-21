@@ -110,8 +110,8 @@ function CardFace({ card, name, names, photo, period, onOpen, faceRef }: FacePro
           </div>)}
         </div>
         <dl className="cs-pc-foot">
-          <div><dt>Weakness</dt><dd>{card.weakness ? <>{who(card.weakness.id)} <span>{card.weakness.wins}–{card.weakness.losses}</span></> : "None yet"}</dd></div>
-          <div><dt>Best partner</dt><dd>{card.partner ? <>{who(card.partner.id)} <span>{card.partner.wins}–{card.partner.losses}</span></> : "Solo act"}</dd></div>
+          <div><dt>Loses most to</dt><dd>{card.weakness ? <>{who(card.weakness.id)} <span>{card.weakness.wins}W {card.weakness.losses}L</span></> : "Nobody yet"}</dd></div>
+          <div><dt>Best partner</dt><dd>{card.partner ? <>{who(card.partner.id)} <span>{card.partner.wins}W {card.partner.losses}L</span></> : "Solo act"}</dd></div>
         </dl>
         <p className="cs-pc-flavor">{card.title.line}</p>
         <footer className="cs-pc-set">

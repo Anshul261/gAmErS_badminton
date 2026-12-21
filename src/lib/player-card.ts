@@ -25,14 +25,14 @@ const rate = (wins: number, losses: number) => wins + losses ? wins / (wins + lo
 function candidates(stats: PlayerDashboard): (CardMove & { strength: number })[] {
   const list: (CardMove & { strength: number })[] = [];
   const deucePlayed = stats.deuce.wins + stats.deuce.losses;
-  if (stats.deuce.wins >= 2) list.push({ type: "Clutch", name: "Ice Veins", value: `${stats.deuce.wins}–${stats.deuce.losses}`, line: "Deuce games, won and lost", strength: rate(stats.deuce.wins, stats.deuce.losses) * Math.min(1, deucePlayed / 4) });
-  if (stats.demolitions >= 2) list.push({ type: "Power", name: "Landslide", value: `×${stats.demolitions}`, line: "Wins by 6+ to 11, 8+ to 15, 11+ to 21", strength: stats.demolitions / Math.max(1, stats.wins) });
+  if (stats.deuce.wins >= 2) list.push({ type: "Clutch", name: "Ice Veins", value: `${stats.deuce.wins}–${stats.deuce.losses}`, line: "Games that went to deuce, won–lost", strength: rate(stats.deuce.wins, stats.deuce.losses) * Math.min(1, deucePlayed / 4) });
+  if (stats.demolitions >= 2) list.push({ type: "Power", name: "Landslide", value: `${stats.demolitions}`, line: "Games won by a big margin", strength: stats.demolitions / Math.max(1, stats.wins) });
   const busiest = stats.busiestDay ? stats.busiestDay.wins + stats.busiestDay.losses : 0;
-  if (busiest >= 6) list.push({ type: "Stamina", name: "Iron Lungs", value: `${busiest}`, line: "Most games in one session", strength: busiest });
+  if (busiest >= 6) list.push({ type: "Stamina", name: "Iron Lungs", value: `${busiest}`, line: "Most games played in one day", strength: busiest });
   const openers = stats.openers.wins + stats.openers.losses;
-  if (openers >= 3 && stats.openers.wins >= 2) list.push({ type: "Speed", name: "Quick Start", value: `${stats.openers.wins}–${stats.openers.losses}`, line: "First game of the day", strength: rate(stats.openers.wins, stats.openers.losses) * Math.min(1, openers / 5) });
-  if (stats.bestWinStreak >= 3) list.push({ type: "Flow", name: "Hot Streak", value: `${stats.bestWinStreak}`, line: "Longest run of wins", strength: stats.bestWinStreak });
-  if (stats.losses >= 3 && stats.avgLossMargin <= 4) list.push({ type: "Wall", name: "Never Easy", value: `−${stats.avgLossMargin.toFixed(1)}`, line: "Average losing margin", strength: 1 - stats.avgLossMargin / 6 });
+  if (openers >= 3 && stats.openers.wins >= 2) list.push({ type: "Speed", name: "Quick Start", value: `${stats.openers.wins}–${stats.openers.losses}`, line: "First game of the day, won–lost", strength: rate(stats.openers.wins, stats.openers.losses) * Math.min(1, openers / 5) });
+  if (stats.bestWinStreak >= 3) list.push({ type: "Flow", name: "Hot Streak", value: `${stats.bestWinStreak}`, line: "Most wins in a row", strength: stats.bestWinStreak });
+  if (stats.losses >= 3 && stats.avgLossMargin <= 4) list.push({ type: "Wall", name: "Never Easy", value: stats.avgLossMargin.toFixed(1), line: "Points they lose by, on average", strength: 1 - stats.avgLossMargin / 6 });
   return list;
 }
 
@@ -58,7 +58,7 @@ export function playerCards(games: StatGame[]): { cards: PlayerCard[]; locked: L
   const cards = all.map(({ player, stats, moves: raw }, index): PlayerCard => {
     const picks = raw.map((move) => ({ ...move, strength: standing(move) })).sort((a, b) => b.strength - a.strength);
     const moves: CardMove[] = picks.slice(0, 2).map(({ type, name, value, line }) => ({ type, name, value, line }));
-    if (moves.length < 2) moves.push({ type: "Normal", name: "Rally", value: `${Math.round(rate(stats.wins, stats.losses) * 100)}%`, line: "Games won" });
+    if (moves.length < 2) moves.push({ type: "Normal", name: "Rally", value: `${Math.round(rate(stats.wins, stats.losses) * 100)}%`, line: "Share of games won" });
     return {
       playerId: player.player_id,
       score: player.score,
