@@ -1,29 +1,33 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraIcon, ChevronLeftIcon, ChevronRightIcon, Cross2Icon, CubeIcon, DownloadIcon, EnterFullScreenIcon, HeartFilledIcon, LightningBoltIcon, LockClosedIcon, LoopIcon, RocketIcon, StarFilledIcon, TargetIcon } from "@radix-ui/react-icons";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { CardType, LockedCard, PlayerCard } from "@/lib/player-card";
 import { PROVISIONAL_GAMES } from "@/lib/player-stats";
+import { loadPlayerPhotos, removePlayerPhoto, savePlayerPhoto } from "@/lib/data";
+import { message } from "@/components/court/context";
 
 // The card's picture window, in output pixels. The cropped photo is saved at this size.
 const OUT_W = 640;
 const OUT_H = 480;
-const photoKey = (id: string) => `courtside:card-photo:${id}`;
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("");
 
-/** Mockup storage: cropped photos live in this browser only, until a Supabase bucket exists. */
-export function useCardPhotos() {
-  const [, setVersion] = useState(0);
-  const photo = (id: string) => {
-    try { return window.localStorage.getItem(photoKey(id)) ?? undefined; } catch { return undefined; }
+/** Player photos from Supabase Storage, loaded the first time the cards are shown. */
+export function useCardPhotos(enabled: boolean) {
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const started = useRef(false);
+  const reload = useCallback(async () => {
+    try { setPhotos(await loadPlayerPhotos()); setError(""); } catch (cause) { setError(`Photos didn't load. ${message(cause)}`); }
+  }, []);
+  useEffect(() => { if (enabled && !started.current) { started.current = true; void reload(); } }, [enabled, reload]);
+  const save = async (id: string, photo: Blob | null) => {
+    if (photo) await savePlayerPhoto(id, photo); else await removePlayerPhoto(id);
+    await reload();
   };
-  const save = (id: string, url: string | null) => {
-    try { if (url) window.localStorage.setItem(photoKey(id), url); else window.localStorage.removeItem(photoKey(id)); } catch { /* storage blocked or full: nothing to show */ }
-    setVersion((version) => version + 1);
-  };
-  return { photo, save };
+  return { photo: (id: string) => photos[id], save, error };
 }
 
 const typeIcon: Record<CardType, typeof TargetIcon> = {
@@ -242,8 +246,9 @@ export function PhotoCropper({ name, open, hasPhoto, onClose, onSave }: {
   open: boolean;
   hasPhoto: boolean;
   onClose: () => void;
-  onSave: (url: string | null) => void;
+  onSave: (photo: Blob | null) => Promise<void>;
 }) {
+  const [saving, setSaving] = useState(false);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -273,6 +278,12 @@ export function PhotoCropper({ name, open, hasPhoto, onClose, onSave }: {
     img.src = url;
   }
 
+  async function store(photo: Blob | null) {
+    setSaving(true);
+    setError("");
+    try { await onSave(photo); onClose(); } catch (cause) { setError(message(cause)); } finally { setSaving(false); }
+  }
+
   function save() {
     if (!image) return;
     const canvas = document.createElement("canvas");
@@ -281,15 +292,14 @@ export function PhotoCropper({ name, open, hasPhoto, onClose, onSave }: {
     const context = canvas.getContext("2d");
     if (!context) { setError("This browser can't crop images."); return; }
     context.drawImage(image, left, top, width, height);
-    onSave(canvas.toDataURL("image/webp", 0.85));
-    onClose();
+    canvas.toBlob((blob) => { if (blob) void store(blob); else setError("Couldn't crop that photo. Try another."); }, "image/jpeg", 0.85);
   }
 
   return <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
     <DialogContent className="cs-dialog">
       <DialogHeader>
         <DialogTitle>{hasPhoto ? "Change photo" : "Add a photo"}</DialogTitle>
-        <DialogDescription>Drag to frame {name}, then zoom. Mockup: the photo stays in this browser.</DialogDescription>
+        <DialogDescription>Drag to frame {name}, then zoom. Everyone signed in will see it.</DialogDescription>
       </DialogHeader>
       <input ref={input} type="file" accept="image/*" className="cs-sr-only" aria-label="Choose a photo" onChange={(event) => pick(event.target.files?.[0])} />
       {image ? <>
@@ -312,9 +322,9 @@ export function PhotoCropper({ name, open, hasPhoto, onClose, onSave }: {
       </> : <button type="button" className="cs-crop-empty" onClick={() => input.current?.click()}><CameraIcon width={22} height={22} aria-hidden="true" />Choose a photo</button>}
       {error ? <p className="cs-help cs-danger" role="alert">{error}</p> : null}
       <div className="cs-crop-actions">
-        {hasPhoto ? <button type="button" className="cs-text-button" onClick={() => { onSave(null); onClose(); }}>Remove photo</button> : <span />}
+        {hasPhoto ? <button type="button" className="cs-text-button" disabled={saving} onClick={() => void store(null)}>Remove photo</button> : <span />}
         {image ? <button type="button" className="cs-text-button" onClick={() => input.current?.click()}>Pick another</button> : null}
-        <button type="button" className="cs-button cs-button-primary" disabled={!image} onClick={save}>Use photo</button>
+        <button type="button" className="cs-button cs-button-primary" disabled={!image || saving} onClick={save}>{saving ? "Saving..." : "Use photo"}</button>
       </div>
     </DialogContent>
   </Dialog>;

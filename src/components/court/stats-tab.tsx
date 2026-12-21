@@ -46,7 +46,7 @@ export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick
   const [stageIndex, setStageIndex] = useState<number | null>(null);
   const period = seasonList.length > 1 ? `Seasons 1–${seasonList[0].number}` : "Season 1";
   const deck = useMemo(() => allGames ? playerCards(allGames) : null, [allGames]);
-  const { photo, save: savePhoto } = useCardPhotos();
+  const { photo, save: savePhoto, error: photoError } = useCardPhotos(view === "cards");
   // Whole Dubai days between two dates; a season ends at the close of its last day.
   const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
   const seasonTimer = () => {
@@ -97,13 +97,14 @@ export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick
           <button className="cs-button cs-button-primary" onClick={() => setTab("play")}>Back to the court<ArrowRightIcon width={17} height={17} aria-hidden="true" /></button>
         </div>
         : view === "cards" && deck ? <section className="cs-deck" aria-label="Player cards">
-          <p className="cs-stats-note">Cards cover every season. A card unlocks at {PROVISIONAL_GAMES} games in total. Tap the camera to add a photo.</p>
+          {photoError ? <div className="cs-banner cs-banner-warning" role="alert"><span>{photoError}</span></div> : null}
+          <p className="cs-stats-note">Cards cover every season. A card unlocks at {PROVISIONAL_GAMES} games in total. Add a photo to any card.</p>
           <div className="cs-deck-grid">
             {deck.cards.map((card) => <PlayerCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} names={names} photo={photo(card.playerId)} period={period} onPhoto={() => setPhotoFor(card.playerId)} onExpand={() => setStageIndex(deck.cards.indexOf(card))} onOpen={() => setProfileId(card.playerId)} />)}
             {deck.locked.map((card) => <LockedCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} />)}
           </div>
           {stageIndex !== null && deck.cards[stageIndex] ? <CardStage cards={deck.cards} index={stageIndex} names={names} photo={photo} period={period} onIndex={setStageIndex} onClose={() => setStageIndex(null)} /> : null}
-          {photoFor ? <PhotoCropper key={photoFor} name={names.get(photoFor) ?? "this player"} open hasPhoto={Boolean(photo(photoFor))} onClose={() => setPhotoFor(null)} onSave={(url) => savePhoto(photoFor, url)} /> : null}
+          {photoFor ? <PhotoCropper key={photoFor} name={names.get(photoFor) ?? "this player"} open hasPhoto={Boolean(photo(photoFor))} onClose={() => setPhotoFor(null)} onSave={(blob) => savePhoto(photoFor, blob)} /> : null}
         </section>
         : <>
           {awards.length ? <section className="cs-awards" aria-labelledby="hall-of-fame">

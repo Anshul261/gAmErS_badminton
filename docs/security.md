@@ -4,7 +4,7 @@ The schema lives in `supabase/migrations/`. It creates five public tables (`prof
 
 ## Access model
 
-There is one court. Every existing `authenticated` account can read and write the four court tables. `profiles` is readable by authenticated accounts, but each account may insert or update only its own row, and nobody can delete one. `anon` has no table or RPC privileges. Public registration is disabled in hosted Supabase Auth and the local configuration. The app only offers sign-in and password recovery.
+There is one court. Every existing `authenticated` account can read and write the four court tables. `profiles` is readable by authenticated accounts, but each account may insert or update only its own row, and nobody can delete one. `player_photos` works like the court tables: any authenticated account may set or clear a player's photo, attributed to itself. Photo files sit in the private `player-photos` bucket (JPEG only, 1 MB cap); authenticated accounts read them through short-lived signed URLs and may upload only under an existing player's folder. `anon` has no table, RPC or bucket privileges. Public registration is disabled in hosted Supabase Auth and the local configuration. The app only offers sign-in and password recovery.
 
 The Auth configuration script also disables public registration:
 

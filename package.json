@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:local": "node scripts/dev-local.mjs",
-    "db:start": "supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
+    "db:start": "supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
     "db:stop": "supabase stop --project-id gAmErS_badminton",
     "db:test": "docker exec -i supabase_db_gAmErS_badminton psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 < supabase/tests/security.sql",
     "db:test:concurrency": "node scripts/test-concurrency.mjs",
