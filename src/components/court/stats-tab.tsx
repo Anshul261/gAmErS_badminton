@@ -8,6 +8,8 @@ import { PROVISIONAL_GAMES, crewAwards, playerDashboard, seasonPerformance } fro
 import type { SeasonPerformance } from "@/lib/player-stats";
 import type { Season } from "@/lib/seasons";
 import type { StatGame } from "@/lib/types";
+import { playerCards } from "@/lib/player-card";
+import { LockedCardView, PhotoCropper, PlayerCardView, useCardPhotos } from "@/components/player-card";
 
 const statColumns: { id: string; label: string; help: string }[] = [
   { id: "score", label: "Season score", help: `Win rate adjusted for the number of games played, using the Wilson lower bound with z = 1.96. Higher is better. Short records get a larger adjustment; more games at the same win rate raise the score. Every format counts equally. This is a performance score, not your raw win rate or an individual skill estimate. Scores are shown to two decimals, but full precision decides places. Under ${PROVISIONAL_GAMES} games you're Provisional.` },
@@ -31,12 +33,18 @@ type StatsTabProps = {
   seasonPick: number | "all";
   setSeasonPick: (pick: number | "all") => void;
   seasonGames: StatGame[] | null;
+  /** Every season's games. Player cards always cover the whole record. */
+  allGames: StatGame[] | null;
   gamesError: string;
 };
 
-export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick, seasonGames, gamesError }: StatsTabProps) {
+export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick, seasonGames, allGames, gamesError }: StatsTabProps) {
   const { workspace, names, offline, setProfileId, setTab, refresh } = useCourt();
   const [legend, setLegend] = useState<string | null>(null);
+  const [view, setView] = useState<"table" | "cards">("table");
+  const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const deck = useMemo(() => allGames ? playerCards(allGames) : null, [allGames]);
+  const { photo, save: savePhoto } = useCardPhotos();
   // Whole Dubai days between two dates; a season ends at the close of its last day.
   const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
   const seasonTimer = () => {
@@ -64,13 +72,17 @@ export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick
         <span className="cs-caption">{season ? `${dubaiDate(season.from)} – ${dubaiDate(season.to)}${season === seasonList[0] ? "" : " · final"}` : "Every season"}</span>
       </div>
       <div className="cs-history-filter">
-        <div className="cs-segment cs-segment-wrap" role="group" aria-label="Season">
+        {view === "table" ? <div className="cs-segment cs-segment-wrap" role="group" aria-label="Season">
           {seasonList.map((item) => <button type="button" key={item.number} aria-pressed={seasonPick === item.number} onClick={() => setSeasonPick(item.number)}>Season {item.number}</button>)}
           <button type="button" aria-pressed={seasonPick === "all"} onClick={() => setSeasonPick("all")}>All time</button>
+        </div> : null}
+        <div className="cs-segment" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>Table</button>
+          <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>Cards</button>
         </div>
       </div>
-      {seasonTimer()}
-      <p className="cs-stats-note">Ranked by <strong>Season score</strong>, a win rate adjusted for the number of games played. Singles, doubles and 1v2 count equally. Each season starts fresh; under {PROVISIONAL_GAMES} games you&apos;re Provisional. Tap a <span className="cs-th-help" aria-hidden="true">?</span> to see what a column means.</p>
+      {view === "table" ? seasonTimer() : null}
+      {view === "table" ? <p className="cs-stats-note">Ranked by <strong>Season score</strong>, a win rate adjusted for the number of games played. Singles, doubles and 1v2 count equally. Each season starts fresh; under {PROVISIONAL_GAMES} games you&apos;re Provisional. Tap a <span className="cs-th-help" aria-hidden="true">?</span> to see what a column means.</p> : null}
       {gamesError ? <div className="cs-banner cs-banner-warning" role="alert"><span>Stats may not be up to date. {gamesError}</span><button className="cs-text-button" disabled={offline} onClick={refresh}>Retry</button></div> : null}
       {stats === null || table === null ? <div className="grid gap-4 py-4" role="status">
           {!gamesError ? [0, 1, 2].map((row) => <div key={row} aria-hidden="true" className="grid h-12 grid-cols-[2fr_repeat(4,1fr)] gap-3 border-b pb-3"><span className="rounded bg-muted" /><span className="rounded bg-muted" /><span className="rounded bg-muted" /><span className="rounded bg-muted" /><span className="rounded bg-muted" /></div>) : null}
@@ -82,6 +94,14 @@ export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick
           <p>Log a game to see wins, win rates and season scores for your players.</p>
           <button className="cs-button cs-button-primary" onClick={() => setTab("play")}>Back to the court<ArrowRightIcon width={17} height={17} aria-hidden="true" /></button>
         </div>
+        : view === "cards" && deck ? <section className="cs-deck" aria-label="Player cards">
+          <p className="cs-stats-note">Cards cover every season. A card unlocks at {PROVISIONAL_GAMES} games in total. Tap the camera to add a photo.</p>
+          <div className="cs-deck-grid">
+            {deck.cards.map((card) => <PlayerCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} names={names} photo={photo(card.playerId)} period={seasonList.length > 1 ? `Seasons 1–${seasonList[0].number}` : "Season 1"} onPhoto={() => setPhotoFor(card.playerId)} onOpen={() => setProfileId(card.playerId)} />)}
+            {deck.locked.map((card) => <LockedCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} />)}
+          </div>
+          {photoFor ? <PhotoCropper key={photoFor} name={names.get(photoFor) ?? "this player"} open hasPhoto={Boolean(photo(photoFor))} onClose={() => setPhotoFor(null)} onSave={(url) => savePhoto(photoFor, url)} /> : null}
+        </section>
         : <>
           {awards.length ? <section className="cs-awards" aria-labelledby="hall-of-fame">
             <div className="cs-section-heading"><h3 id="hall-of-fame">Hall of fame</h3><span className="cs-caption">Swipe for more</span></div>
