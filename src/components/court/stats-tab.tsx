@@ -9,7 +9,7 @@ import type { SeasonPerformance } from "@/lib/player-stats";
 import type { Season } from "@/lib/seasons";
 import type { StatGame } from "@/lib/types";
 import { playerCards } from "@/lib/player-card";
-import { LockedCardView, PhotoCropper, PlayerCardView, useCardPhotos } from "@/components/player-card";
+import { CardStage, LockedCardView, PhotoCropper, PlayerCardView, useCardPhotos } from "@/components/player-card";
 
 const statColumns: { id: string; label: string; help: string }[] = [
   { id: "score", label: "Season score", help: `Win rate adjusted for the number of games played, using the Wilson lower bound with z = 1.96. Higher is better. Short records get a larger adjustment; more games at the same win rate raise the score. Every format counts equally. This is a performance score, not your raw win rate or an individual skill estimate. Scores are shown to two decimals, but full precision decides places. Under ${PROVISIONAL_GAMES} games you're Provisional.` },
@@ -43,6 +43,8 @@ export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick
   const [legend, setLegend] = useState<string | null>(null);
   const [view, setView] = useState<"table" | "cards">("table");
   const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const [stageIndex, setStageIndex] = useState<number | null>(null);
+  const period = seasonList.length > 1 ? `Seasons 1–${seasonList[0].number}` : "Season 1";
   const deck = useMemo(() => allGames ? playerCards(allGames) : null, [allGames]);
   const { photo, save: savePhoto } = useCardPhotos();
   // Whole Dubai days between two dates; a season ends at the close of its last day.
@@ -97,9 +99,10 @@ export function StatsTab({ hidden, season, seasonList, seasonPick, setSeasonPick
         : view === "cards" && deck ? <section className="cs-deck" aria-label="Player cards">
           <p className="cs-stats-note">Cards cover every season. A card unlocks at {PROVISIONAL_GAMES} games in total. Tap the camera to add a photo.</p>
           <div className="cs-deck-grid">
-            {deck.cards.map((card) => <PlayerCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} names={names} photo={photo(card.playerId)} period={seasonList.length > 1 ? `Seasons 1–${seasonList[0].number}` : "Season 1"} onPhoto={() => setPhotoFor(card.playerId)} onOpen={() => setProfileId(card.playerId)} />)}
+            {deck.cards.map((card) => <PlayerCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} names={names} photo={photo(card.playerId)} period={period} onPhoto={() => setPhotoFor(card.playerId)} onExpand={() => setStageIndex(deck.cards.indexOf(card))} onOpen={() => setProfileId(card.playerId)} />)}
             {deck.locked.map((card) => <LockedCardView key={card.playerId} card={card} name={names.get(card.playerId) ?? "Archived player"} />)}
           </div>
+          {stageIndex !== null && deck.cards[stageIndex] ? <CardStage cards={deck.cards} index={stageIndex} names={names} photo={photo} period={period} onIndex={setStageIndex} onClose={() => setStageIndex(null)} /> : null}
           {photoFor ? <PhotoCropper key={photoFor} name={names.get(photoFor) ?? "this player"} open hasPhoto={Boolean(photo(photoFor))} onClose={() => setPhotoFor(null)} onSave={(url) => savePhoto(photoFor, url)} /> : null}
         </section>
         : <>
