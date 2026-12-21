@@ -112,6 +112,35 @@ export type Database = {
           },
         ]
       }
+      player_photos: {
+        Row: {
+          path: string
+          player_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          path: string
+          player_id: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          path?: string
+          player_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_photos_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       players: {
         Row: {
           archived: boolean

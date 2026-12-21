@@ -192,3 +192,43 @@ export async function loadAllGames(): Promise<StatGame[]> {
   }
   return games;
 }
+
+const PHOTOS = "player-photos";
+
+/** Signed URLs for every player photo, by player id. Links last an hour; the cards reload them on each visit. */
+export async function loadPlayerPhotos(): Promise<Record<string, string>> {
+  const supabase = createClient();
+  const rows = await supabase.from("player_photos").select("player_id,path");
+  fail(rows.error);
+  if (!rows.data!.length) return {};
+  const signed = await supabase.storage.from(PHOTOS).createSignedUrls(rows.data!.map((row) => row.path), 3600);
+  if (signed.error) throw new Error(signed.error.message);
+  const urls: Record<string, string> = {};
+  rows.data!.forEach((row, index) => { const url = signed.data[index]?.signedUrl; if (url) urls[row.player_id] = url; });
+  return urls;
+}
+
+/** Upload a cropped JPEG as the player's photo, then retire the old file. */
+export async function savePlayerPhoto(playerId: string, photo: Blob): Promise<void> {
+  const supabase = createClient();
+  const updated_by = await author();
+  const previous = await supabase.from("player_photos").select("path").eq("player_id", playerId).maybeSingle();
+  fail(previous.error);
+  const path = `${playerId}/${crypto.randomUUID()}.jpg`;
+  const upload = await supabase.storage.from(PHOTOS).upload(path, photo, { contentType: "image/jpeg" });
+  if (upload.error) throw new Error(`Couldn't upload the photo: ${upload.error.message}`);
+  const { error } = await supabase.from("player_photos").upsert({ player_id: playerId, path, updated_by, updated_at: new Date().toISOString() }, { onConflict: "player_id" });
+  if (error) {
+    await supabase.storage.from(PHOTOS).remove([path]);
+    fail(error);
+  }
+  // The new photo is saved; an old file left behind only costs storage.
+  if (previous.data) await supabase.storage.from(PHOTOS).remove([previous.data.path]);
+}
+
+export async function removePlayerPhoto(playerId: string): Promise<void> {
+  const supabase = createClient();
+  const { data, error } = await supabase.from("player_photos").delete().eq("player_id", playerId).select("path");
+  fail(error);
+  if (data?.length) await supabase.storage.from(PHOTOS).remove(data.map((row) => row.path));
+}

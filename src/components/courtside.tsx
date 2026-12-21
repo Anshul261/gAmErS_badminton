@@ -323,7 +323,7 @@ export function Courtside({ userId, defaultName }: { userId: string; defaultName
 
           <HistoryTab hidden={tab !== "history"} history={history} filteredHistory={filteredHistory} range={range} setRange={setRange} customFrom={customFrom} setCustomFrom={setCustomFrom} customTo={customTo} setCustomTo={setCustomTo} rangeFrom={rangeFrom} rangeTo={rangeTo} rangeIncomplete={rangeIncomplete} historySessionId={historySessionId} setHistorySessionId={setHistorySessionId} selectedData={selectedData} selectedError={selectedError} gameLimit={gameLimit} setGameLimit={setGameLimit} loadMore={loadMore} openSession={openSession} playData={playData} playEnded={playEnded} playSessionId={playSessionId} setPlaySessionId={setPlaySessionId} setChoosing={setChoosing} setOlderSessions={setOlderSessions} seasonList={seasonList} whoPlayed={whoPlayed} isPlanned={isPlanned} />
 
-          <StatsTab hidden={tab !== "stats"} season={season} seasonList={seasonList} seasonPick={seasonPick} setSeasonPick={setSeasonPick} seasonGames={seasonGames} gamesError={gamesError} />
+          <StatsTab hidden={tab !== "stats"} season={season} seasonList={seasonList} seasonPick={seasonPick} setSeasonPick={setSeasonPick} seasonGames={seasonGames} allGames={allGames} gamesError={gamesError} />
 
           <PeopleTab hidden={tab !== "people"} defaultName={defaultName} setAttendees={setAttendees} />
         </CourtProvider>}
